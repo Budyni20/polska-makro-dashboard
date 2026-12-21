@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Usługi ICT a przetwórstwo przemysłowe w Polsce (2015–2025) — Dashboard Makroekonomiczny</title>
+    <meta
+      name="description"
+      content="Publiczny dashboard makroekonomiczny analizujący strukturalną transformację gospodarki Polski: eksport usług ICT (% eksportu usług) oraz wartość dodaną przetwórstwa przemysłowego (% PKB) w latach 2015–2025 na danych World Bank API v2."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Newsreader:wght@600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span>Dashboard Makroekonomiczny · Polska</span>
+        </div>
+        <nav class="nav-links" aria-label="Nawigacja">
+          <a class="nav-pill active" href="index.html">Dashboard API (Zadanie 3)</a>
+          <a class="nav-pill" href="prototype.html">Prototyp pliku (Zadanie 1)</a>
+        </nav>
+      </header>
+
+      <section class="hero">
+        <div class="eyebrow">World Bank Open Data API v2 · Polska (POL) · 2015–2025</div>
+        <h1>Czy Polska przestawia się z fabryk na usługi cyfrowe?</h1>
+        <p class="hero-subtitle">
+          Publiczny dashboard analizujący strukturalną zmianę polskiej gospodarki na żywo z API Banku
+          Światowego (bez klucza prywatnego): zestawienie udziału
+          <strong>eksportu usług ICT</strong> w eksporcie usług (<code>BX.GSR.CCIS.ZS</code>) oraz
+          udziału <strong>przetwórstwa przemysłowego</strong> w PKB (<code>NV.IND.MANF.ZS</code>).
+          Aktualizacja bazy WDI: <strong id="apiLastUpdated">ładowanie…</strong>.
+        </p>
+      </section>
+
+      <main class="section-stack">
+        <!-- 1. Loading State -->
+        <section id="loadingState" class="state-panel state-loading" role="status" aria-live="polite">
+          <div style="display: flex; align-items: center; gap: 14px">
+            <div class="spinner" aria-hidden="true"></div>
+            <div>
+              <h3>Ładowanie danych makroekonomicznych…</h3>
+              <p>
+                Trwa pobieranie szeregów czasowych dla Polski (2015–2025) z publicznego World Bank
+                API v2.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. API Error State -->
+        <section id="errorState" class="state-panel state-error hidden" role="alert">
+          <div>
+            <h3>Błąd pobierania danych z API</h3>
+            <p id="errorMessage">
+              Nie udało się połączyć z World Bank Open Data API. Sprawdź połączenie z internetem
+              lub ustawienia blokowania żądań w narzędziach przeglądarki.
+            </p>
+          </div>
+          <button id="retryBtn" type="button" class="btn btn-primary">Ponów próbę</button>
+        </section>
+
+        <!-- 3. Dashboard Main Content -->
+        <div id="dashboardContent" class="section-stack hidden">
+          <!-- Shared Period Filter -->
+          <section class="card" aria-label="Wspólny filtr okresu">
+            <div class="controls-bar">
+              <div class="controls-group">
+                <div class="field">
+                  <label for="yearFrom">Rok od</label>
+                  <select id="yearFrom" class="select-input"></select>
+                </div>
+                <div class="field">
+                  <label for="yearTo">Rok do</label>
+                  <select id="yearTo" class="select-input"></select>
+                </div>
+              </div>
+
+              <div class="controls-group" aria-label="Szybkie zakresy lat">
+                <button type="button" class="btn btn-preset active" data-preset="2015-2025">
+                  Cały okres (2015–2025)
+                </button>
+                <button type="button" class="btn btn-preset" data-preset="2020-2025">
+                  Przyspieszenie cyfrowe (2020–2025)
+                </button>
+                <button type="button" class="btn btn-preset" data-preset="2023-2025">
+                  Ostatnie 3 lata (2023–2025)
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Empty Range State -->
+          <section id="emptyState" class="state-panel state-empty hidden" role="status">
+            <div>
+              <h3>Pusty zakres danych</h3>
+              <p id="emptyMessage">
+                Dla wybranego przedziału lat nie znaleziono żadnych obserwacji.
+              </p>
+            </div>
+            <button id="resetRangeBtn" type="button" class="btn btn-secondary">
+              Przywróć pełny zakres (2015–2025)
+            </button>
+          </section>
+
+          <!-- Visuals & Analytics Area -->
+          <div id="visualsArea" class="section-stack">
+            <!-- KPI Summary Row -->
+            <section class="kpi-grid" aria-label="Kluczowe wskaźniki okresu">
+              <article class="kpi-card unemployment">
+                <span class="kpi-label">Eksport usług ICT (ostatni rok)</span>
+                <span id="kpiIctVal" class="kpi-value">—</span>
+                <span id="kpiIctSub" class="kpi-sub">—</span>
+              </article>
+
+              <article class="kpi-card neutral">
+                <span class="kpi-label">Zmiana ICT w zakresie</span>
+                <span id="kpiIctPeriod" class="kpi-value">—</span>
+                <span id="kpiIctPeriodSub" class="kpi-sub">—</span>
+              </article>
+
+              <article class="kpi-card inflation">
+                <span class="kpi-label">Przetwórstwo przemysłowe (ostatni rok)</span>
+                <span id="kpiMfgVal" class="kpi-value">—</span>
+                <span id="kpiMfgSub" class="kpi-sub">—</span>
+              </article>
+
+              <article class="kpi-card neutral">
+                <span class="kpi-label">Zmiana przemysłu w zakresie</span>
+                <span id="kpiMfgPeriod" class="kpi-value">—</span>
+                <span id="kpiMfgPeriodSub" class="kpi-sub">—</span>
+              </article>
+            </section>
+
+            <!-- Primary Two Line Charts -->
+            <section class="charts-grid" aria-label="Wykresy liniowe wskaźników">
+              <article class="card">
+                <div class="chart-card-header">
+                  <h2 class="chart-card-title">Eksport usług ICT</h2>
+                  <span class="chart-badge unemployment">Jednostka: % eksportu usług (BoP)</span>
+                </div>
+                <p id="ictChartSubtitle" class="chart-subtitle">—</p>
+                <div class="chart-wrap">
+                  <canvas
+                    id="ictChart"
+                    aria-label="Wykres liniowy eksportu usług ICT w Polsce"
+                  ></canvas>
+                </div>
+                <div class="chart-footnote">
+                  <span>Oś X: Rok · Oś Y: Eksport usług ICT [% eksportu usług]</span>
+                  <span>Źródło: IMF BoP via World Bank (<code>BX.GSR.CCIS.ZS</code>)</span>
+                </div>
+              </article>
+
+              <article class="card">
+                <div class="chart-card-header">
+                  <h2 class="chart-card-title">Przetwórstwo przemysłowe (wartość dodana)</h2>
+                  <span class="chart-badge inflation">Jednostka: % PKB</span>
+                </div>
+                <p id="mfgChartSubtitle" class="chart-subtitle">—</p>
+                <div class="chart-wrap">
+                  <canvas
+                    id="mfgChart"
+                    aria-label="Wykres liniowy udziału przetwórstwa przemysłowego w PKB Polski"
+                  ></canvas>
+                </div>
+                <div class="chart-footnote">
+                  <span>Oś X: Rok · Oś Y: Przetwórstwo przemysłowe [% PKB]</span>
+                  <span>Źródło: Rachunki Narodowe via World Bank (<code>NV.IND.MANF.ZS</code>)</span>
+                </div>
+              </article>
+            </section>
+
+            <!-- Client-Side Calculation Chart (YoY in percentage points) -->
+            <section class="card" aria-label="Wykres zmian rok do roku w punktach procentowych">
+              <div class="chart-card-header">
+                <h2 class="chart-card-title">
+                  Zmiana rok do roku (r/r) w punktach procentowych — obliczenie po stronie klienta
+                </h2>
+                <span class="chart-badge neutral">Jednostka: p.p. (t względem t−1)</span>
+              </div>
+              <p id="yoyChartSubtitle" class="chart-subtitle">—</p>
+              <div class="chart-wrap tall">
+                <canvas
+                  id="yoyChart"
+                  aria-label="Wykres słupkowy rocznej zmiany eksportu usług ICT i przetwórstwa przemysłowego w punktach procentowych"
+                ></canvas>
+              </div>
+              <div class="chart-footnote">
+                <span>Oś X: Rok · Oś Y: Zmiana rok do roku [p.p.]</span>
+                <span>Dla roku 2015 brak obserwacji 2014 r. w zapytaniu (wyświetlany brak danych)</span>
+              </div>
+            </section>
+
+            <!-- Formula, Manual Verification & Data Table -->
+            <section class="card" aria-label="Metodologia obliczeń i tabela danych">
+              <div class="chart-card-header">
+                <h2 class="chart-card-title">Obliczenia klienta, wzór i tabela obserwacji</h2>
+                <span class="chart-badge neutral">Dobór dokładnie roku poprzedniego (t−1)</span>
+              </div>
+
+              <div class="formula-box">
+                <div>
+                  <strong>Wzór miary (zmiana r/r dla udziałów procentowych):</strong><br />
+                  <span class="formula-code">Δp.p.(t) = x(t) − x(t − 1)</span>
+                  <p style="margin: 6px 0 0; font-size: 13px; color: var(--ink-secondary)">
+                    Ponieważ oba wskaźniki wyrażone są jako udziały procentowe (<code>%</code>),
+                    właściwą miarą zmiany rocznej jest różnica w <strong>punktach procentowych
+                    (p.p.)</strong>. Aplikacja zawsze dobiera obserwację dokładnie z roku
+                    <code>t − 1</code>; jeśli obserwacja z poprzedniego roku nie istnieje lub jest
+                    pusta, wynik pozostaje brakiem danych.
+                  </p>
+                </div>
+                <div id="manualCheckBox" style="font-size: 13.5px"></div>
+              </div>
+
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Rok</th>
+                      <th>Eksport usług ICT (% eksportu usług)</th>
+                      <th>Zmiana r/r ICT (p.p.)</th>
+                      <th>Przetwórstwo przemysłowe (% PKB)</th>
+                      <th>Zmiana r/r przemysłu (p.p.)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="analyticsTableBody"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <!-- Interpretation & Sources -->
+            <section class="two-col-grid">
+              <article class="card prose">
+                <h2>Interpretacja wyników</h2>
+                <p id="dynamicInterpretation"></p>
+                <ul>
+                  <li>
+                    <strong>2015–2019 (baza przemysłowa i powolny wzrost IT):</strong> Przetwórstwo
+                    przemysłowe utrzymywało wysoki udział w PKB (16,5%–18,3%, szczyt 18,28% w 2016
+                    r.), podczas gdy eksport usług ICT stopniowo rósł z 9,92% do 12,22% eksportu
+                    usług.
+                  </li>
+                  <li>
+                    <strong>2020 (skok cyfrowy w pandemii):</strong> Przejście na pracę zdalną i
+                    przyspieszona cyfryzacja firm w Europie przyniosły największy roczny skok
+                    eksportu usług ICT w dekadzie (+1,93 p.p. r/r, do 14,15%), przy jednoczesnym
+                    chwilowym spadku udziału przemysłu do 16,21%.
+                  </li>
+                  <li>
+                    <strong>2023–2025 (punkt zwrotny i rozjazd trendów):</strong> Po popandemicznym
+                    odbiciu przemysłu (2021–2022), wysokie koszty energii i spowolnienie w przemyśle
+                    UE obniżyły udział przetwórstwa przemysłowego w polskim PKB o −2,06 p.p. w 2024
+                    r. i do minimum 14,85% w 2025 r. W tym samym czasie eksport usług ICT wzrósł do
+                    rekordowych 17,00% (+7,08 p.p. w ciągu dekady), potwierdzając postępującą
+                    serwicyzację i specjalizację cyfrową Polski.
+                  </li>
+                </ul>
+              </article>
+
+              <article class="card prose">
+                <h2>Źródła danych i definicje</h2>
+                <div class="meta-list">
+                  <div class="meta-item">
+                    <strong>Eksport usług ICT (<code>BX.GSR.CCIS.ZS</code>)</strong><br />
+                    <em>ICT service exports (% of service exports, BoP)</em> — udział usług
+                    informatycznych, telekomunikacyjnych i informacyjnych w łącznym eksporcie usług
+                    wg bilansu płatniczego. Źródło: IMF Balance of Payments Statistics Yearbook
+                    (World Bank WDI). Jednostka: <code>%</code>, częstotliwość: roczna.<br />
+                    <a
+                      class="mono"
+                      href="https://api.worldbank.org/v2/country/POL/indicator/BX.GSR.CCIS.ZS?format=json&date=2015:2025&per_page=50"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      api.worldbank.org/v2/country/POL/indicator/BX.GSR.CCIS.ZS?format=json&amp;date=2015:2025&amp;per_page=50
+                    </a>
+                  </div>
+                  <div class="meta-item">
+                    <strong>Przetwórstwo przemysłowe (<code>NV.IND.MANF.ZS</code>)</strong><br />
+                    <em>Manufacturing, value added (% of GDP)</em> — wartość dodana działu C wg ISIC
+                    Rev. 3 wyrażona jako odsetek PKB. Źródło: krajowe urzędy statystyczne, banki
+                    centralne i World Bank National Accounts. Jednostka: <code>%</code>,
+                    częstotliwość: roczna.<br />
+                    <a
+                      class="mono"
+                      href="https://api.worldbank.org/v2/country/POL/indicator/NV.IND.MANF.ZS?format=json&date=2015:2025&per_page=50"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      api.worldbank.org/v2/country/POL/indicator/NV.IND.MANF.ZS?format=json&amp;date=2015:2025&amp;per_page=50
+                    </a>
+                  </div>
+                </div>
+              </article>
+            </section>
+          </div>
+        </div>
+      </main>
+
+      <footer class="footer">
+        <span>
+          Dashboard makroekonomiczny · Dane na żywo z World Bank Open Data API v2 (CORS <code>*</code>)
+        </span>
+        <span>
+          <a href="prototype.html">Otwórz prototyp pliku (CSV/XLSX)</a> ·
+          <a href="docs/API_I_POROWNANIE.md">Dokumentacja API</a>
+        </span>
+      </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="src/importer.js"></script>
+    <script src="src/api.js"></script>
+    <script src="src/analytics.js"></script>
+    <script src="src/charts.js"></script>
+    <script src="src/app.js"></script>
+  </body>
+</html>
