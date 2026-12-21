@@ -1,0 +1,584 @@
+{
+  "info": {
+    "_postman_id": "5c40dccf-09cf-44aa-883c-610880ef07e6",
+    "name": "Polska ICT vs Przetwórstwo — World Bank API v2 (2015–2025)",
+    "description": "# Polska: Usługi ICT vs Przetwórstwo Przemysłowe — World Bank API v2\n\nKolekcja Postmana przygotowana w ramach **Zadania 2** (API i testy w Postmanie).\n\n## Pytanie badawcze\n**Czy Polska przestawia się z fabryk na usługi cyfrowe? Jak zmieniały się eksport usług ICT i udział przetwórstwa przemysłowego w gospodarce Polski w latach 2015–2025?**\n\n## Charakterystyka API\n- **Dostawca:** World Bank Open Data API v2 (`https://api.worldbank.org/v2`)\n- **Uwierzytelnianie:** Brak (API publiczne, bez prywatnego klucza)\n- **CORS:** Nagłówek `Access-Control-Allow-Origin: *` umożliwia bezpośrednie zapytania `fetch()` z przeglądarki i GitHub Pages\n- **Kraj:** Polska (`POL`)\n- **Okres:** `2015:2025` (częstotliwość roczna dla obu wskaźników)\n- **Ostatnia aktualizacja bazy WDI:** `2026-12-16`\n\n## Mapowanie odpowiedzi API do schematu prototypu (Zadanie 1)\nKażde żądanie zwraca 2-elementową tablicę JSON `[metadane, obserwacje]`:\n- `date` → `data` (rok, np. `\"2024\"`)\n- `indicator.id` → `wskaznik` (`\"Eksport usług ICT\"` dla `BX.GSR.CCIS.ZS`, `\"Przetwórstwo przemysłowe\"` dla `NV.IND.MANF.ZS`)\n- `value` → `wartosc` (liczba zmiennoprzecinkowa lub `null` dla braku danych)\n- jednostka z definicji wskaźnika → `jednostka` (`\"%\"`)\n",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://api.worldbank.org/v2",
+      "type": "string",
+      "description": "Bazowy adres publicznego API Banku Światowego (v2)"
+    },
+    {
+      "key": "countryCode",
+      "value": "POL",
+      "type": "string",
+      "description": "Kod ISO-3 dla Polski"
+    },
+    {
+      "key": "dateRange",
+      "value": "2015:2025",
+      "type": "string",
+      "description": "Zakres lat zgodny z arkuszem Excel/CSV z Zadania 1"
+    },
+    {
+      "key": "perPage",
+      "value": "50",
+      "type": "string",
+      "description": "Liczba rekordów na stronę (zapewnia pobranie całej serii w 1 żądaniu)"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Eksport usług ICT — Polska 2015–2025 (BX.GSR.CCIS.ZS)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status HTTP to 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('Odpowiedź ma nagłówek JSON i obsługuje CORS dla przeglądarki', function () {",
+              "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+              "    const acao = pm.response.headers.get('Access-Control-Allow-Origin');",
+              "    pm.expect(acao, 'Nagłówek CORS Access-Control-Allow-Origin').to.eql('*');",
+              "});",
+              "",
+              "const jsonData = pm.response.json();",
+              "",
+              "pm.test('Struktura odpowiedzi: 2-elementowa tablica [metadane, obserwacje]', function () {",
+              "    pm.expect(jsonData).to.be.an('array').with.lengthOf(2);",
+              "    const [meta, observations] = jsonData;",
+              "    pm.expect(meta).to.be.an('object');",
+              "    pm.expect(meta).to.include.all.keys('page', 'pages', 'per_page', 'total', 'lastupdated');",
+              "    pm.expect(meta.pages).to.eql(1);",
+              "    pm.expect(observations).to.be.an('array').with.lengthOf(11);",
+              "});",
+              "",
+              "pm.test('Każda obserwacja ma wymagane pola i poprawne typy', function () {",
+              "    const observations = jsonData[1];",
+              "    observations.forEach(function (item) {",
+              "        pm.expect(item).to.include.all.keys('indicator', 'country', 'countryiso3code', 'date', 'value');",
+              "        pm.expect(item.indicator.id).to.eql('BX.GSR.CCIS.ZS');",
+              "        pm.expect(item.countryiso3code).to.eql('POL');",
+              "        pm.expect(item.date).to.match(/^\\d{4}$/);",
+              "        const yearNum = Number(item.date);",
+              "        pm.expect(yearNum).to.be.within(2015, 2025);",
+              "        pm.expect(item.value === null || typeof item.value === 'number').to.be.true;",
+              "    });",
+              "});",
+              "",
+              "pm.test('Zakres wartości eksportu usług ICT i zgodność obserwacji referencyjnej (2024 r.)', function () {",
+              "    const observations = jsonData[1];",
+              "    observations.forEach(function (item) {",
+              "        if (item.value !== null) {",
+              "            pm.expect(item.value, 'Eksport ICT w ' + item.date).to.be.within(0, 60);",
+              "        }",
+              "    });",
+              "    const obs2024 = observations.find(function (x) { return x.date === '2024'; });",
+              "    pm.expect(obs2024, 'Obserwacja 2024').to.not.be.undefined;",
+              "    pm.expect(obs2024.value).to.be.closeTo(16.72, 0.05);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "description": "Żądany format odpowiedzi JSON"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/country/{{countryCode}}/indicator/BX.GSR.CCIS.ZS?format=json&date={{dateRange}}&per_page={{perPage}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "country",
+            "{{countryCode}}",
+            "indicator",
+            "BX.GSR.CCIS.ZS"
+          ],
+          "query": [
+            {
+              "key": "format",
+              "value": "json",
+              "description": "Format odpowiedzi API (json zamiast domyślnego xml)"
+            },
+            {
+              "key": "date",
+              "value": "{{dateRange}}",
+              "description": "Zakres lat w formacie RRRR:RRRR (2015:2025)"
+            },
+            {
+              "key": "per_page",
+              "value": "{{perPage}}",
+              "description": "Limit wyników na stronę (50 > 11 obserwacji)"
+            }
+          ]
+        },
+        "description": "Pobiera udział eksportu usług ICT w całym eksporcie usług (wg bilansu płatniczego BoP, %) dla Polski w latach 2015–2025.\n\n### Parametry ścieżki i zapytania\n| Parametr | Wartość | Opis |\n|---|---|---|\n| `country` (ścieżka) | `{{countryCode}}` (`POL`) | Kod kraju ISO-3 (Polska) |\n| `indicator` (ścieżka) | `BX.GSR.CCIS.ZS` | Kod wskaźnika *ICT service exports (% of service exports, BoP)* |\n| `format` (query) | `json` | Format odpowiedzi JSON |\n| `date` (query) | `{{dateRange}}` (`2015:2025`) | Zakres lat zgodny z arkuszem z Zadania 1 |\n| `per_page` (query) | `{{perPage}}` (`50`) | Maksymalna liczba obserwacji na stronę (wszystkie 11 lat na 1 stronie) |\n\n### Pola odpowiedzi JSON\n- `[0]` (**metadane paginacji**): `page`, `pages`, `per_page`, `total`, `sourceid`, `lastupdated`.\n- `[1][]` (**tablica obserwacji**):\n  - `indicator.id` (`string`): `\"BX.GSR.CCIS.ZS\"`.\n  - `indicator.value` (`string`): `\"ICT service exports (% of service exports, BoP)\"`.\n  - `country.id` (`string`): `\"PL\"`, `country.value`: `\"Poland\"`, `countryiso3code`: `\"POL\"`.\n  - `date` (`string`): rok obserwacji (`\"2015\"`–`\"2025\"`).\n  - `value` (`number | null`): udział eksportu usług ICT w eksporcie usług w `%` (np. `15.4866...` w 2023 r., `16.7154...` w 2024 r.).\n"
+      },
+      "response": [
+        {
+          "name": "Przykładowa odpowiedź 200 OK — Eksport usług ICT Polska 2015–2025",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://api.worldbank.org/v2/country/POL/indicator/BX.GSR.CCIS.ZS?format=json&date=2015:2025&per_page=50",
+              "protocol": "https",
+              "host": [
+                "api",
+                "worldbank",
+                "org"
+              ],
+              "path": [
+                "v2",
+                "country",
+                "POL",
+                "indicator",
+                "BX.GSR.CCIS.ZS"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "json"
+                },
+                {
+                  "key": "date",
+                  "value": "2015:2025"
+                },
+                {
+                  "key": "per_page",
+                  "value": "50"
+                }
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Date",
+              "value": "Mon, 21 Dec 2026 10:52:38 GMT"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json;charset=utf-8"
+            },
+            {
+              "key": "Access-Control-Allow-Origin",
+              "value": "*"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=86353"
+            }
+          ],
+          "cookie": [],
+          "body": "[\n  {\n    \"page\": 1,\n    \"pages\": 1,\n    \"per_page\": 50,\n    \"total\": 11,\n    \"sourceid\": \"2\",\n    \"lastupdated\": \"2026-12-16\"\n  },\n  [\n    {\n      \"indicator\": {\n        \"id\": \"BX.GSR.CCIS.ZS\",\n        \"value\": \"ICT service exports (% of service exports, BoP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2025\",\n      \"value\": 16.9984721337152,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 1\n    },\n    {\n      \"indicator\": {\n        \"id\": \"BX.GSR.CCIS.ZS\",\n        \"value\": \"ICT service exports (% of service exports, BoP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2024\",\n      \"value\": 16.7154136164601,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 1\n    },\n    {\n      \"indicator\": {\n        \"id\": \"BX.GSR.CCIS.ZS\",\n        \"value\": \"ICT service exports (% of service exports, BoP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2023\",\n      \"value\": 15.486615880834,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 1\n    },\n    {\n      \"indicator\": {\n        \"id\": \"BX.GSR.CCIS.ZS\",\n        \"value\": \"ICT service exports (% of service exports, BoP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2022\",\n      \"value\": 14.1348795269151,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 1\n    },\n    {\n      \"indicator\": {\n        \"id\": \"BX.GSR.CCIS.ZS\",\n        \"value\": \"ICT service exports (% of service exports, BoP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2021\",\n      \"value\": 14.2732124588628,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 1\n    },\n    {\n      \"indicator\": {\n        \"id\": \"BX.GSR.CCIS.ZS\",\n        \"value\": \"ICT service exports (% of service exports, BoP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2020\",\n      \"value\": 14.1493290101774,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 1\n    },\n    {\n      \"indicator\": {\n        \"id\": \"BX.GSR.CCIS.ZS\",\n        \"value\": \"ICT service exports (% of service exports, BoP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2019\",\n      \"value\": 12.2154090728439,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 1\n    },\n    {\n      \"indicator\": {\n        \"id\": \"BX.GSR.CCIS.ZS\",\n        \"value\": \"ICT service exports (% of service exports, BoP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2018\",\n      \"value\": 11.7011938202247,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 1\n    },\n    {\n      \"indicator\": {\n        \"id\": \"BX.GSR.CCIS.ZS\",\n        \"value\": \"ICT service exports (% of service exports, BoP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2017\",\n      \"value\": 11.0070257611241,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 1\n    },\n    {\n      \"indicator\": {\n        \"id\": \"BX.GSR.CCIS.ZS\",\n        \"value\": \"ICT service exports (% of service exports, BoP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2016\",\n      \"value\": 10.8776519641908,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 1\n    },\n    {\n      \"indicator\": {\n        \"id\": \"BX.GSR.CCIS.ZS\",\n        \"value\": \"ICT service exports (% of service exports, BoP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2015\",\n      \"value\": 9.92299180235315,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 1\n    }\n  ]\n]"
+        }
+      ]
+    },
+    {
+      "name": "2. Przetwórstwo przemysłowe (% PKB) — Polska 2015–2025 (NV.IND.MANF.ZS)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status HTTP to 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('Odpowiedź ma nagłówek JSON i obsługuje CORS dla przeglądarki', function () {",
+              "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+              "    const acao = pm.response.headers.get('Access-Control-Allow-Origin');",
+              "    pm.expect(acao, 'Nagłówek CORS Access-Control-Allow-Origin').to.eql('*');",
+              "});",
+              "",
+              "const jsonData = pm.response.json();",
+              "",
+              "pm.test('Struktura odpowiedzi: 2-elementowa tablica [metadane, obserwacje]', function () {",
+              "    pm.expect(jsonData).to.be.an('array').with.lengthOf(2);",
+              "    const [meta, observations] = jsonData;",
+              "    pm.expect(meta).to.be.an('object');",
+              "    pm.expect(meta).to.include.all.keys('page', 'pages', 'per_page', 'total', 'lastupdated');",
+              "    pm.expect(meta.pages).to.eql(1);",
+              "    pm.expect(observations).to.be.an('array').with.lengthOf(11);",
+              "});",
+              "",
+              "pm.test('Każda obserwacja ma wymagane pola i poprawne typy', function () {",
+              "    const observations = jsonData[1];",
+              "    observations.forEach(function (item) {",
+              "        pm.expect(item).to.include.all.keys('indicator', 'country', 'countryiso3code', 'date', 'value');",
+              "        pm.expect(item.indicator.id).to.eql('NV.IND.MANF.ZS');",
+              "        pm.expect(item.countryiso3code).to.eql('POL');",
+              "        pm.expect(item.date).to.match(/^\\d{4}$/);",
+              "        const yearNum = Number(item.date);",
+              "        pm.expect(yearNum).to.be.within(2015, 2025);",
+              "        pm.expect(item.value === null || typeof item.value === 'number').to.be.true;",
+              "    });",
+              "});",
+              "",
+              "pm.test('Zakres udziału przetwórstwa przemysłowego w PKB i obserwacja referencyjna (2024 r.)', function () {",
+              "    const observations = jsonData[1];",
+              "    observations.forEach(function (item) {",
+              "        if (item.value !== null) {",
+              "            pm.expect(item.value, 'Przetwórstwo w ' + item.date).to.be.within(0, 50);",
+              "        }",
+              "    });",
+              "    const obs2024 = observations.find(function (x) { return x.date === '2024'; });",
+              "    pm.expect(obs2024, 'Obserwacja 2024').to.not.be.undefined;",
+              "    pm.expect(obs2024.value).to.be.closeTo(15.40, 0.05);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "description": "Żądany format odpowiedzi JSON"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/country/{{countryCode}}/indicator/NV.IND.MANF.ZS?format=json&date={{dateRange}}&per_page={{perPage}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "country",
+            "{{countryCode}}",
+            "indicator",
+            "NV.IND.MANF.ZS"
+          ],
+          "query": [
+            {
+              "key": "format",
+              "value": "json",
+              "description": "Format odpowiedzi API (json)"
+            },
+            {
+              "key": "date",
+              "value": "{{dateRange}}",
+              "description": "Zakres lat w formacie RRRR:RRRR (2015:2025)"
+            },
+            {
+              "key": "per_page",
+              "value": "{{perPage}}",
+              "description": "Limit wyników na stronę"
+            }
+          ]
+        },
+        "description": "Pobiera udział wartości dodanej przetwórstwa przemysłowego w PKB (%) dla Polski w latach 2015–2025.\n\n### Parametry ścieżki i zapytania\n| Parametr | Wartość | Opis |\n|---|---|---|\n| `country` (ścieżka) | `{{countryCode}}` (`POL`) | Kod kraju ISO-3 (Polska) |\n| `indicator` (ścieżka) | `NV.IND.MANF.ZS` | Kod wskaźnika *Manufacturing, value added (% of GDP)* |\n| `format` (query) | `json` | Format odpowiedzi JSON |\n| `date` (query) | `{{dateRange}}` (`2015:2025`) | Zakres lat zgodny z arkuszem z Zadania 1 |\n| `per_page` (query) | `{{perPage}}` (`50`) | Maksymalna liczba obserwacji na stronę |\n\n### Pola odpowiedzi JSON\n- `[0]` (**metadane paginacji**): `page`, `pages`, `per_page`, `total`, `sourceid`, `lastupdated`.\n- `[1][]` (**tablica obserwacji**):\n  - `indicator.id` (`string`): `\"NV.IND.MANF.ZS\"`.\n  - `indicator.value` (`string`): `\"Manufacturing, value added (% of GDP)\"`.\n  - `countryiso3code` (`string`): `\"POL\"`.\n  - `date` (`string`): rok obserwacji (`\"2015\"`–`\"2025\"`).\n  - `value` (`number | null`): wartość dodana przetwórstwa przemysłowego jako `%` PKB (np. `17.4579...` w 2023 r., `15.3997...` w 2024 r.).\n"
+      },
+      "response": [
+        {
+          "name": "Przykładowa odpowiedź 200 OK — Przetwórstwo przemysłowe Polska 2015–2025",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://api.worldbank.org/v2/country/POL/indicator/NV.IND.MANF.ZS?format=json&date=2015:2025&per_page=50",
+              "protocol": "https",
+              "host": [
+                "api",
+                "worldbank",
+                "org"
+              ],
+              "path": [
+                "v2",
+                "country",
+                "POL",
+                "indicator",
+                "NV.IND.MANF.ZS"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "json"
+                },
+                {
+                  "key": "date",
+                  "value": "2015:2025"
+                },
+                {
+                  "key": "per_page",
+                  "value": "50"
+                }
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Date",
+              "value": "Mon, 21 Dec 2026 10:52:38 GMT"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json;charset=utf-8"
+            },
+            {
+              "key": "Access-Control-Allow-Origin",
+              "value": "*"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=86360"
+            }
+          ],
+          "cookie": [],
+          "body": "[\n  {\n    \"page\": 1,\n    \"pages\": 1,\n    \"per_page\": 50,\n    \"total\": 11,\n    \"sourceid\": \"2\",\n    \"lastupdated\": \"2026-12-16\"\n  },\n  [\n    {\n      \"indicator\": {\n        \"id\": \"NV.IND.MANF.ZS\",\n        \"value\": \"Manufacturing, value added (% of GDP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2025\",\n      \"value\": 14.8540606641375,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 0\n    },\n    {\n      \"indicator\": {\n        \"id\": \"NV.IND.MANF.ZS\",\n        \"value\": \"Manufacturing, value added (% of GDP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2024\",\n      \"value\": 15.3997063929968,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 0\n    },\n    {\n      \"indicator\": {\n        \"id\": \"NV.IND.MANF.ZS\",\n        \"value\": \"Manufacturing, value added (% of GDP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2023\",\n      \"value\": 17.4578672165103,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 0\n    },\n    {\n      \"indicator\": {\n        \"id\": \"NV.IND.MANF.ZS\",\n        \"value\": \"Manufacturing, value added (% of GDP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2022\",\n      \"value\": 17.6513214118709,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 0\n    },\n    {\n      \"indicator\": {\n        \"id\": \"NV.IND.MANF.ZS\",\n        \"value\": \"Manufacturing, value added (% of GDP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2021\",\n      \"value\": 17.3006156636927,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 0\n    },\n    {\n      \"indicator\": {\n        \"id\": \"NV.IND.MANF.ZS\",\n        \"value\": \"Manufacturing, value added (% of GDP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2020\",\n      \"value\": 16.2083685829628,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 0\n    },\n    {\n      \"indicator\": {\n        \"id\": \"NV.IND.MANF.ZS\",\n        \"value\": \"Manufacturing, value added (% of GDP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2019\",\n      \"value\": 16.6614878848919,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 0\n    },\n    {\n      \"indicator\": {\n        \"id\": \"NV.IND.MANF.ZS\",\n        \"value\": \"Manufacturing, value added (% of GDP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2018\",\n      \"value\": 16.4851063076839,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 0\n    },\n    {\n      \"indicator\": {\n        \"id\": \"NV.IND.MANF.ZS\",\n        \"value\": \"Manufacturing, value added (% of GDP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2017\",\n      \"value\": 16.8858634359557,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 0\n    },\n    {\n      \"indicator\": {\n        \"id\": \"NV.IND.MANF.ZS\",\n        \"value\": \"Manufacturing, value added (% of GDP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2016\",\n      \"value\": 18.2752041844413,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 0\n    },\n    {\n      \"indicator\": {\n        \"id\": \"NV.IND.MANF.ZS\",\n        \"value\": \"Manufacturing, value added (% of GDP)\"\n      },\n      \"country\": {\n        \"id\": \"PL\",\n        \"value\": \"Poland\"\n      },\n      \"countryiso3code\": \"POL\",\n      \"date\": \"2015\",\n      \"value\": 17.6693391336256,\n      \"unit\": \"\",\n      \"obs_status\": \"\",\n      \"decimal\": 0\n    }\n  ]\n]"
+        }
+      ]
+    },
+    {
+      "name": "3. Metadane i definicja — Eksport usług ICT (BX.GSR.CCIS.ZS)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status HTTP to 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Metadane wskaźnika zawierają definicję i źródło', function () {",
+              "    const data = pm.response.json();",
+              "    pm.expect(data).to.be.an('array').with.lengthOf(2);",
+              "    const ind = data[1][0];",
+              "    pm.expect(ind.id).to.eql('BX.GSR.CCIS.ZS');",
+              "    pm.expect(ind.name).to.be.a('string').and.not.be.empty;",
+              "    pm.expect(ind.sourceNote).to.be.a('string').and.not.be.empty;",
+              "    pm.expect(ind.sourceOrganization).to.be.a('string').and.not.be.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/indicator/BX.GSR.CCIS.ZS?format=json",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "indicator",
+            "BX.GSR.CCIS.ZS"
+          ],
+          "query": [
+            {
+              "key": "format",
+              "value": "json",
+              "description": "Format odpowiedzi JSON"
+            }
+          ]
+        },
+        "description": "Zwraca oficjalną definicję (`sourceNote`), jednostkę oraz organizację źródłową (`sourceOrganization`) dla eksportu usług ICT."
+      },
+      "response": [
+        {
+          "name": "Przykładowa odpowiedź 200 OK — Metadane BX.GSR.CCIS.ZS",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://api.worldbank.org/v2/indicator/BX.GSR.CCIS.ZS?format=json",
+              "protocol": "https",
+              "host": [
+                "api",
+                "worldbank",
+                "org"
+              ],
+              "path": [
+                "v2",
+                "indicator",
+                "BX.GSR.CCIS.ZS"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "json"
+                }
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Date",
+              "value": "Mon, 21 Dec 2026 10:52:39 GMT"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json;charset=utf-8"
+            },
+            {
+              "key": "Access-Control-Allow-Origin",
+              "value": "*"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=84144"
+            }
+          ],
+          "cookie": [],
+          "body": "[\n  {\n    \"page\": 1,\n    \"pages\": 1,\n    \"per_page\": \"50\",\n    \"total\": 1\n  },\n  [\n    {\n      \"id\": \"BX.GSR.CCIS.ZS\",\n      \"name\": \"ICT service exports (% of service exports, BoP)\",\n      \"unit\": \"\",\n      \"source\": {\n        \"id\": \"2\",\n        \"value\": \"World Development Indicators\"\n      },\n      \"sourceNote\": \"Information and communication technology service exports include computer and communications services (telecommunications and postal and courier services) and information services (computer data and news-related service transactions).\",\n      \"sourceOrganization\": \"Balance of Payments Statistics Yearbook and data files, International Monetary Fund (IMF)\",\n      \"topics\": [\n        {\n          \"id\": \"3\",\n          \"value\": \"Economy & Growth\"\n        },\n        {\n          \"id\": \"9\",\n          \"value\": \"Infrastructure \"\n        },\n        {\n          \"id\": \"21\",\n          \"value\": \"Trade\"\n        }\n      ]\n    }\n  ]\n]"
+        }
+      ]
+    },
+    {
+      "name": "4. Metadane i definicja — Przetwórstwo przemysłowe (NV.IND.MANF.ZS)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status HTTP to 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Metadane wskaźnika zawierają definicję i źródło', function () {",
+              "    const data = pm.response.json();",
+              "    pm.expect(data).to.be.an('array').with.lengthOf(2);",
+              "    const ind = data[1][0];",
+              "    pm.expect(ind.id).to.eql('NV.IND.MANF.ZS');",
+              "    pm.expect(ind.name).to.be.a('string').and.not.be.empty;",
+              "    pm.expect(ind.sourceNote).to.be.a('string').and.not.be.empty;",
+              "    pm.expect(ind.sourceOrganization).to.be.a('string').and.not.be.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/indicator/NV.IND.MANF.ZS?format=json",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "indicator",
+            "NV.IND.MANF.ZS"
+          ],
+          "query": [
+            {
+              "key": "format",
+              "value": "json",
+              "description": "Format odpowiedzi JSON"
+            }
+          ]
+        },
+        "description": "Zwraca oficjalną definicję (`sourceNote`), jednostkę oraz organizację źródłową (`sourceOrganization`) dla wartości dodanej przetwórstwa przemysłowego."
+      },
+      "response": [
+        {
+          "name": "Przykładowa odpowiedź 200 OK — Metadane NV.IND.MANF.ZS",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://api.worldbank.org/v2/indicator/NV.IND.MANF.ZS?format=json",
+              "protocol": "https",
+              "host": [
+                "api",
+                "worldbank",
+                "org"
+              ],
+              "path": [
+                "v2",
+                "indicator",
+                "NV.IND.MANF.ZS"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "json"
+                }
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Date",
+              "value": "Mon, 21 Dec 2026 10:52:40 GMT"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json;charset=utf-8"
+            },
+            {
+              "key": "Access-Control-Allow-Origin",
+              "value": "*"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=84916"
+            }
+          ],
+          "cookie": [],
+          "body": "[\n  {\n    \"page\": 1,\n    \"pages\": 1,\n    \"per_page\": \"50\",\n    \"total\": 1\n  },\n  [\n    {\n      \"id\": \"NV.IND.MANF.ZS\",\n      \"name\": \"Manufacturing, value added (% of GDP)\",\n      \"unit\": \"\",\n      \"source\": {\n        \"id\": \"2\",\n        \"value\": \"World Development Indicators\"\n      },\n      \"sourceNote\": \"Manufacturing includes industries classified in ISIC (Rev. 3) major division C and is defined as the physical or chemical transformation of materials or components into new products. Value added is the contribution to the economy by a producer or an industry or an institutional sector, which is estimated by the total value of output produced and deducting the total value of intermediate consumption of goods and services used to produce that output. This indicator is expressed as a percentage of Gross Domestic Product (GDP) which is the total income earned through the production of goods and services in an economic territory during an accounting period.\",\n      \"sourceOrganization\": \"Country official statistics, National Statistical Offices (NSOs);\\nNational Accounts data files, Central Banks;\\nStaff estimates, World Bank (WB)\",\n      \"topics\": [\n        {\n          \"id\": \"3\",\n          \"value\": \"Economy & Growth\"\n        }\n      ]\n    }\n  ]\n]"
+        }
+      ]
+    }
+  ]
+}
