@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Prototyp wykresów (CSV / XLS / XLSX) — Polska Makro</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Newsreader:wght@600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span>Dashboard Makroekonomiczny · Polska</span>
+        </div>
+        <nav class="nav-links" aria-label="Nawigacja">
+          <a class="nav-pill" href="index.html">Dashboard API (Zadanie 3)</a>
+          <a class="nav-pill active" href="prototype.html">Prototyp pliku (Zadanie 1)</a>
+        </nav>
+      </header>
+
+      <section class="hero">
+        <div class="eyebrow">Zadanie 1 · Prototyp na lokalnych danych</div>
+        <h1>Import danych z CSV, XLS lub XLSX w przeglądarce</h1>
+        <p class="hero-subtitle">
+          Wskaż plik z kolumnami <code>data</code>, <code>wskaznik</code>, <code>wartosc</code> i
+          <code>jednostka</code>. Dla Excela odczytywany jest pierwszy arkusz, a dla CSV obsługiwany
+          jest przecinek oraz średnik. Puste wartości pozostają brakami danych na wykresie.
+        </p>
+      </section>
+
+      <main class="section-stack">
+        <!-- Upload bar -->
+        <section class="upload-panel" aria-label="Wybór pliku">
+          <div>
+            <div class="upload-actions">
+              <label for="fileInput" class="btn btn-primary">Wybierz plik</label>
+              <input
+                id="fileInput"
+                class="file-input-hidden"
+                type="file"
+                accept=".csv,.xls,.xlsx"
+              />
+              <a class="btn btn-secondary btn-sm" href="data/proba.csv" download>
+                Pobierz proba.csv
+              </a>
+              <a class="btn btn-secondary btn-sm" href="data/proba.xlsx" download>
+                Pobierz proba.xlsx
+              </a>
+              <a class="btn btn-secondary btn-sm" href="data/polska_ict_przemysl_2015_2025.xlsx" download>
+                Pobierz Polska ICT i przemysł 2015–2025 (XLSX)
+              </a>
+            </div>
+            <p id="fileMeta" class="file-meta" style="margin: 10px 0 0">
+              Nie wybrano jeszcze pliku. Kliknij <strong>„Wybierz plik”</strong>, aby wczytać dane
+              lokalnie w przeglądarce.
+            </p>
+          </div>
+        </section>
+
+        <!-- Error state -->
+        <div id="errorBanner" class="state-panel state-error hidden" role="alert">
+          <div>
+            <h3>Nie można zaimportować pliku</h3>
+            <p id="errorText"></p>
+          </div>
+        </div>
+
+        <!-- Empty range state -->
+        <div id="emptyBanner" class="state-panel state-empty hidden" role="status">
+          <div>
+            <h3>Brak danych dla wybranego zakresu</h3>
+            <p id="emptyText"></p>
+          </div>
+          <button id="resetFilterBtn" type="button" class="btn btn-secondary btn-sm">
+            Przywróć pełny zakres
+          </button>
+        </div>
+
+        <!-- Shared year filter -->
+        <section id="filterCard" class="card hidden" aria-label="Wspólny filtr lat">
+          <div class="controls-bar">
+            <div class="controls-group">
+              <div class="field">
+                <label for="yearFrom">Rok od</label>
+                <select id="yearFrom" class="select-input"></select>
+              </div>
+              <div class="field">
+                <label for="yearTo">Rok do</label>
+                <select id="yearTo" class="select-input"></select>
+              </div>
+            </div>
+            <p class="file-meta" style="margin: 0">
+              Wspólny filtr lat aktualizuje jednocześnie wszystkie wykresy i tabelę podglądu.
+            </p>
+          </div>
+        </section>
+
+        <!-- Initial helper card -->
+        <section id="initialHint" class="card prose">
+          <h2>Jak przetestować prototyp (punkt kontrolny)</h2>
+          <ul>
+            <li>
+              Pobierz plik testowy <code>proba.csv</code> lub <code>proba.xlsx</code> i wczytaj go
+              przyciskiem <strong>„Wybierz plik”</strong>.
+            </li>
+            <li>
+              Sprawdź, że dla 2025 r. wykresy pokazują inflację <strong>4%</strong> i bezrobocie
+              <strong>5%</strong>, a dla bezrobocia w 2024 r. widoczny jest brak punktu (luka).
+            </li>
+            <li>
+              Ustaw wspólny filtr lat na <strong>2024–2025</strong> — rok 2023 zniknie z obu
+              wykresów.
+            </li>
+            <li>
+              Powtórz test na własnym pliku <code>polska_ict_przemysl_2015_2025.xlsx</code> (eksport
+              usług ICT i przetwórstwo przemysłowe w Polsce, 2015–2025) oraz spróbuj wczytać plik
+              bez wymaganej kolumny, aby sprawdzić komunikat błędu.
+            </li>
+          </ul>
+        </section>
+
+        <!-- Charts grid -->
+        <section id="chartsContainer" class="charts-grid" aria-label="Wykresy wskaźników"></section>
+
+        <!-- Preview table -->
+        <section id="previewCard" class="card hidden" aria-label="Podgląd wczytanych danych">
+          <div class="chart-card-header">
+            <h2 class="chart-card-title">Wczytane obserwacje (uporządkowane według daty)</h2>
+            <span class="chart-badge neutral">Format: data, wskaznik, wartosc, jednostka</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Wskaźnik</th>
+                  <th>Wartość</th>
+                  <th>Jednostka</th>
+                </tr>
+              </thead>
+              <tbody id="previewTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <span>Moduł importu: <code>src/importer.js</code> · Moduł wykresów: <code>src/charts.js</code></span>
+        <span>Przetwarzanie odbywa się w całości lokalnie w przeglądarce.</span>
+      </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="src/importer.js"></script>
+    <script src="src/charts.js"></script>
+    <script src="src/prototype.js"></script>
+  </body>
+</html>
